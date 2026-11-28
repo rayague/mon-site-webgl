@@ -65,6 +65,7 @@ Règle simple :
 12. On lance `npm run release:merge` : le script merge dans `main` et attend le déploiement.
 13. GitHub lance `deploy`.
 14. Le site public est mis à jour et le script vérifie qu'il répond.
+15. Le script synchronise `main` dans `dev` avec une PR de synchronisation mergée en merge commit.
 
 ## 6. Les 4 vérifications locales
 
@@ -124,9 +125,10 @@ Le déploiement part seulement de `main`.
 | Approuver la mise en production | Non | Une autre personne doit approuver |
 | Merger dans `main` | Oui, après approbation | `npm run release:merge` |
 | Déployer sur GitHub Pages | Oui | `deploy` après merge dans `main` |
+| Resynchroniser `dev` avec `main` | Oui | `npm run sync`, lancé par `release:merge` |
 
 `npm run release` prépare la PR de production, lance les vérifications et indique s'il reste l'approbation.
-`npm run release:merge` merge la PR après approbation, attend le déploiement et vérifie le site.
+`npm run release:merge` merge la PR après approbation, attend le déploiement, vérifie le site et synchronise `dev` avec `main`.
 L'approbation reste humaine : le script ne peut pas approuver à la place d'une autre personne.
 
 ## 9. Les protections GitHub
@@ -162,6 +164,7 @@ L'approbation reste humaine : le script ne peut pas approuver à la place d'une 
 | `npm run push` | `scripts/push.mjs` | Pousse une branche `feature/*` et crée la PR vers `dev` |
 | `npm run release` | `scripts/release.mjs` | Prépare la PR `dev` → `main` et attend les checks |
 | `npm run release:merge` | `scripts/release.mjs --merge` | Merge après approbation, attend le deploy et vérifie le site |
+| `npm run sync` | `scripts/release.mjs --sync` | Synchronise `main` dans `dev` avec une PR en merge commit |
 | `npm run check:data` | `scripts/validate-data.mjs` | Vérifie les 30 annonces |
 | `npm run ci` | `package.json` | Lance les 4 vérifications |
 
@@ -173,6 +176,7 @@ L'approbation reste humaine : le script ne peut pas approuver à la place d'une 
 4. Demander à Elvis, Bethsaida ou Rene d'approuver.
 5. Lancer `npm run release:merge`.
 6. Le script merge, attend `deploy` et vérifie le site.
+7. Le script synchronise `main` dans `dev` avec une PR de synchronisation.
 
 Commandes :
 
@@ -195,7 +199,8 @@ npm run release:merge
 ```
 
 Si l'approbation manque, `release:merge` s'arrête et redonne la commande.
-Si tout est bon, il affiche le résultat du déploiement et l'adresse du site.
+Si tout est bon, il affiche le résultat du déploiement et l'adresse du site, puis synchronise `dev` avec `main`.
+Si la synchronisation échoue, relancer manuellement `npm run sync`.
 
 Pour vérifier manuellement le dernier déploiement :
 

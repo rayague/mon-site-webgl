@@ -65,19 +65,20 @@ Il contient :
 | 12 | `"push": "node scripts/push.mjs"` | Lance le script qui pousse une branche et crée la PR vers `dev`. |
 | 13 | `"release": "node scripts/release.mjs"` | Prépare la PR `dev` → `main` et vérifie tout avant l'approbation. |
 | 14 | `"release:merge": "node scripts/release.mjs --merge"` | Après approbation, merge la release, attend le deploy et vérifie le site. |
-| 15 | `},` | Ferme la liste des commandes. |
-| 16 | `"engines": {` | Ouvre la contrainte de version de Node.js. |
-| 17 | `"node": ">=24.15.0"` | Le projet demande Node.js 24.15 ou plus récent. Les outils de lint en ont besoin. |
-| 18 | `},` | Ferme la contrainte de version. |
-| 19 | `"devDependencies": {` | Ouvre la liste des outils utilisés seulement pendant le développement. |
-| 20 | `"@eslint/js": "^10.0.1"` | Règles JavaScript recommandées par ESLint. |
-| 21 | `"eslint": "^10.15.0"` | Outil qui vérifie les erreurs dans le JavaScript. |
-| 22 | `"globals": "^17.14.0"` | Liste des variables globales connues (`window`, `document`, etc.). |
-| 23 | `"html-validate": "^11.21.1"` | Outil qui vérifie la validité du HTML. |
-| 24 | `"stylelint": "^18.0.0"` | Outil qui vérifie le CSS. |
-| 25 | `"stylelint-config-standard": "^41.0.0"` | Règles de base utilisées par Stylelint. |
-| 26 | `}` | Ferme la liste des outils de développement. |
-| 27 | `}` | Ferme l'objet JSON principal. |
+| 15 | `"sync": "node scripts/release.mjs --sync"` | Synchronise `main` dans `dev` après une release. |
+| 16 | `},` | Ferme la liste des commandes. |
+| 17 | `"engines": {` | Ouvre la contrainte de version de Node.js. |
+| 18 | `"node": ">=24.15.0"` | Le projet demande Node.js 24.15 ou plus récent. Les outils de lint en ont besoin. |
+| 19 | `},` | Ferme la contrainte de version. |
+| 20 | `"devDependencies": {` | Ouvre la liste des outils utilisés seulement pendant le développement. |
+| 21 | `"@eslint/js": "^10.0.1"` | Règles JavaScript recommandées par ESLint. |
+| 22 | `"eslint": "^10.15.0"` | Outil qui vérifie les erreurs dans le JavaScript. |
+| 23 | `"globals": "^17.14.0"` | Liste des variables globales connues (`window`, `document`, etc.). |
+| 24 | `"html-validate": "^11.21.1"` | Outil qui vérifie la validité du HTML. |
+| 25 | `"stylelint": "^18.0.0"` | Outil qui vérifie le CSS. |
+| 26 | `"stylelint-config-standard": "^41.0.0"` | Règles de base utilisées par Stylelint. |
+| 27 | `}` | Ferme la liste des outils de développement. |
+| 28 | `}` | Ferme l'objet JSON principal. |
 
 ### À retenir
 
@@ -455,19 +456,20 @@ Ce script vérifie que le fichier `data/annonces.json` est utilisable par le sit
 ### Rôle
 
 Ce script gère la mise en production.
-Il a deux modes, appelés par deux commandes npm :
+Il a trois modes, appelés par trois commandes npm :
 
 - `npm run release` : prépare la PR `dev` → `main`, vérifie tout et indique s'il reste l'approbation ;
-- `npm run release:merge` : après approbation, merge la PR, attend le déploiement et vérifie le site.
+- `npm run release:merge` : après approbation, merge la PR, attend le déploiement, vérifie le site et synchronise `dev` ;
+- `npm run sync` : synchronise `main` dans `dev` avec une PR mergée en merge commit.
 
 ### Section par section
 
 | Section | Explication simple |
 |---|---|
-| En-tête | Explique les deux commandes et la nécessité de `gh auth login`. |
+| En-tête | Explique les trois commandes et la nécessité de `gh auth login`. |
 | `SITE_URL` | Adresse du site public vérifiée à la fin. |
 | `REQUIRED_CHECKS` | Checks obligatoires : `quality` et `flow-guard`. |
-| `MODE` | Choisit entre le mode préparation et le mode merge. |
+| `MODE` | Choisit entre le mode préparation, merge et synchronisation. |
 | `run` | Lance une commande et récupère son résultat. |
 | `runInherit` | Lance une commande en affichant sa sortie dans le terminal. |
 | `runNpm` | Lance npm de façon compatible avec Windows et macOS/Linux. |
@@ -475,20 +477,28 @@ Il a deux modes, appelés par deux commandes npm :
 | `sleep` | Petite pause asynchrone pour attendre GitHub. |
 | `sleepSync` | Même pause, en version synchrone. |
 | `checkGh` | Vérifie que GitHub CLI est installé et connecté. |
+| `ensureOnDevClean` | Vérifie qu'on est sur `dev` et que l'arbre est propre. |
+| `ensureDevNotAhead` | Refuse les commits locaux non poussés sur `dev`. |
 | `findOpenReleasePr` | Cherche la PR ouverte `dev` → `main`. |
+| `findOpenSyncPr` | Cherche la PR de synchronisation vers `dev`. |
 | `viewPr` | Lit l'état de la PR : approbation, checks, commit de tête. |
+| `waitForMerged` | Attend que GitHub marque une PR comme mergée. |
 | `waitRequiredChecks` | Vérifie explicitement que `quality` et `flow-guard` sont réussis. |
 | `waitChecks` | Attend `gh pr checks`, puis appelle `waitRequiredChecks`. |
-| `ensureUpToDate` | Met `dev` à jour si `main` a avancé. |
+| `ensureUpToDate` | Synchronise `dev` si `main` a avancé. |
+| `syncDevWithMain` | Crée une PR de synchronisation et la merge en merge commit. |
 | `waitForRun` | Attend que le workflow `Pipeline` apparaisse pour le commit de merge. |
-| `prepareRelease` | Vérifie `dev`, lance `npm run ci`, crée la PR, attend les checks et affiche l'étape suivante. |
-| `mergeRelease` | Vérifie l'approbation, merge, attend le deploy et vérifie le site. |
-| Point d'entrée | Lance le bon mode selon `--merge`. |
+| `prepareRelease` | Vérifie `dev`, synchronise si besoin, lance `npm run ci`, crée la PR et attend les checks. |
+| `mergeRelease` | Vérifie l'approbation, merge, attend le deploy, vérifie le site et synchronise `dev`. |
+| Point d'entrée | Lance le bon mode selon `--merge` ou `--sync`. |
 
 ### Sécurité
 
 - Le script vérifie qu'on est bien sur `dev` avant de préparer la release.
 - Il refuse s'il reste des modifications non commitées.
+- Il refuse les commits locaux non poussés sur `dev`.
+- La branche de synchronisation part de `origin/dev` pour ne pas embarquer de commits locaux.
+- Il utilise `git merge --no-edit` pour éviter l'ouverture d'un éditeur pendant la synchronisation.
 - Il attend les checks avant de proposer le merge.
 - Il attend explicitement `flow-guard`, car juste après la création d'une PR, `gh pr checks` peut ne voir que le run `push` et pas encore le run `pull_request`.
 - Il vérifie qu'une approbation existe avant de merger.
