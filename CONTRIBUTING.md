@@ -49,6 +49,7 @@ La mise en production se fait avec une PR `dev` → `main`.
 4. Demander l'approbation d'Elvis, Bethsaida ou Rene.
 5. Lancer `npm run release:merge`.
 6. Le script merge, attend le job `deploy` et vérifie le site public.
+7. Le script resynchronise automatiquement `main` dans `dev` avec une PR de synchronisation.
 
 ```powershell
 git switch dev
@@ -70,10 +71,13 @@ npm run release:merge
 
 Si l'approbation manque, `release:merge` s'arrête et redonne la commande.
 `npm run release` ne merge jamais tout seul dans `main` : l'approbation reste obligatoire.
+Après le déploiement, `release:merge` synchronise automatiquement `main` dans `dev`.
+Si cette synchronisation échoue, lancer `npm run sync`.
 
 ## En cas de problème
 
 - Si `npm run ci` échoue : corriger, relancer, puis commiter.
 - Si un check GitHub échoue : corriger la branche et relancer `npm run push`.
 - Si `deploy` échoue : consulter les logs avec `gh run view <run-id> --log-failed`.
+- Si la synchronisation `main` → `dev` échoue : lancer `npm run sync`.
 - Ne jamais forcer un push sur `main` ou `dev`.
