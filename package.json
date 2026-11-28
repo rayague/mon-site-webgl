@@ -12,7 +12,8 @@
     "push": "node scripts/push.mjs",
     "release": "node scripts/release.mjs",
     "release:merge": "node scripts/release.mjs --merge",
-    "sync": "node scripts/release.mjs --sync"
+    "sync": "node scripts/release.mjs --sync",
+    "branches": "node scripts/branches.mjs"
   },
   "engines": {
     "node": ">=24.15.0"
