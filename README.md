@@ -68,6 +68,14 @@ puis ouvre http://localhost:8000
 
 `npm run ci` vérifie le HTML, le CSS, le JavaScript et les 30 annonces avant de pousser le code.
 
+## Vérifier les branches
+
+```bash
+npm run branches
+```
+
+Le script récupère les branches distantes et affiche, pour chacune, son avance et son retard par rapport à `origin/dev`. Une branche avec 0 commit d'avance est déjà contenue dans `dev`.
+
 ## Mettre en ligne (GitHub Pages)
 
 Le déploiement est automatisé par GitHub Actions. Un merge dans `main` déclenche le workflow `Pipeline`, puis le job `deploy` publie le site sur GitHub Pages.

@@ -6,12 +6,18 @@
 - `dev` : intégration.
 - `feature/<prenom>` : branche personnelle.
 
+Pour voir l'état des branches par rapport à `dev` :
+
+```powershell
+npm run branches
+```
+
 ## Règles
 
 - Ne jamais pousser directement sur `main` ou `dev`.
 - Une PR `feature/*` → `dev` doit passer la CI.
 - Une PR `dev` → `main` doit passer la CI et être validée par une autre personne.
-- Ne pas supprimer les branches après merge.
+- Une branche peut être supprimée après vérification avec `npm run branches` : elle doit être entièrement contenue dans `dev`.
 
 ## Comprendre le projet
 
