@@ -1,8 +1,9 @@
 // Ce script gère la mise en production.
 //
-// Deux commandes l'utilisent :
+// Trois commandes l'utilisent :
 // - "npm run release"       : prépare la PR dev -> main et vérifie tout.
 // - "npm run release:merge" : après approbation, merge, attend le deploy et vérifie le site.
+// - "npm run sync"          : synchronise main dans dev après une release.
 //
 // Il utilise GitHub CLI ("gh"), donc il faut avoir fait "gh auth login" une fois.
 // Aucun token supplémentaire n'est stocké dans le projet.
@@ -17,8 +18,13 @@ const SITE_URL = "https://rayague.github.io/mon-site-webgl/";
 const REQUIRED_CHECKS = ["quality", "flow-guard"];
 
 // Si le script est lancé avec "--merge", on est en mode merge.
+// Si le script est lancé avec "--sync", on est en mode synchronisation.
 // Sinon, on est en mode préparation de la release.
-const MODE = process.argv.includes("--merge") ? "merge" : "prepare";
+const MODE = process.argv.includes("--merge")
+  ? "merge"
+  : process.argv.includes("--sync")
+    ? "sync"
+    : "prepare";
 
 // "run" lance une commande et récupère sa sortie texte.
 const run = (cmd, args) =>
@@ -67,6 +73,30 @@ const checkGh = () => {
   }
 };
 
+// Vérifie qu'on est sur dev et que l'arbre de travail est propre.
+const ensureOnDevClean = () => {
+  const branch = run("git", ["rev-parse", "--abbrev-ref", "HEAD"]).trim();
+
+  if (branch !== "dev") {
+    fail("Place-toi sur la branche dev avant de lancer cette commande : git switch dev");
+  }
+
+  const dirty = run("git", ["status", "--porcelain"]).trim();
+  if (dirty) {
+    fail("Des modifications ne sont pas commitées. Commit d'abord.");
+  }
+};
+
+// Vérifie que dev local ne contient pas de commits absents de origin/dev.
+// Cela évite de pousser des commits locaux dans la branche de synchronisation.
+const ensureDevNotAhead = () => {
+  const ahead = Number(run("git", ["rev-list", "--count", "origin/dev..HEAD"]).trim());
+
+  if (ahead > 0) {
+    fail("Ta branche dev locale contient des commits non poussés. Ce n'est pas autorisé.");
+  }
+};
+
 // Cherche une PR ouverte qui part de "dev" vers "main".
 // C'est la PR de mise en production.
 const findOpenReleasePr = () => {
@@ -80,6 +110,18 @@ const findOpenReleasePr = () => {
   return JSON.parse(raw);
 };
 
+// Cherche une PR de synchronisation ouverte qui part de la branche temporaire vers dev.
+const findOpenSyncPr = (branch) => {
+  const raw = run("gh", [
+    "pr", "list",
+    "--base", "dev",
+    "--head", branch,
+    "--state", "open",
+    "--json", "number,url"
+  ]);
+  return JSON.parse(raw);
+};
+
 // Lit les informations complètes d'une PR.
 // "headRefOid" est le commit exact de la branche dev au moment de la lecture.
 // On s'en sert pour éviter de merger un commit différent de celui qui a été approuvé.
@@ -87,6 +129,22 @@ const viewPr = (number) => JSON.parse(run("gh", [
   "pr", "view", String(number),
   "--json", "number,url,reviewDecision,mergeStateStatus,mergeable,headRefOid,mergeCommit,state"
 ]));
+
+// Attend que GitHub marque une PR comme mergée.
+const waitForMerged = async (number) => {
+  let pr = viewPr(number);
+
+  for (let attempt = 0; attempt < 30 && pr.state !== "MERGED"; attempt++) {
+    await sleep(1000);
+    pr = viewPr(number);
+  }
+
+  if (pr.state !== "MERGED") {
+    fail(`La PR #${number} n'est pas encore marquée comme mergée. Vérifie sur GitHub.`);
+  }
+
+  return pr;
+};
 
 // Vérifie que les checks obligatoires sont bien présents et réussis.
 // Juste après la création d'une PR, "gh pr checks" peut ne voir que le run "push"
@@ -146,17 +204,17 @@ const waitChecks = (number) => {
 };
 
 // Si main a avancé, GitHub peut demander de mettre dev à jour.
-// On tente la mise à jour, puis on attend les nouveaux checks.
+// On synchronise main dans dev via une PR, puis on attend les nouveaux checks.
 const ensureUpToDate = (number) => {
   let pr = viewPr(number);
 
   if (pr.mergeStateStatus === "BEHIND") {
-    console.log("La branche dev est en retard sur main. Mise à jour...");
+    console.log("La branche dev est en retard sur main. Synchronisation...");
 
     try {
-      runInherit("gh", ["pr", "update-branch", String(number)]);
+      runNpm(["run", "sync"]);
     } catch {
-      fail("Impossible de mettre à jour dev. Vérifie la protection de la branche dev.");
+      fail("Impossible de synchroniser dev avec main. Lance npm run sync.");
     }
 
     waitChecks(number);
@@ -164,6 +222,157 @@ const ensureUpToDate = (number) => {
   }
 
   return pr;
+};
+
+// Synchronise main dans dev avec une PR dédiée, mergée en merge commit.
+// La branche temporaire part de origin/dev pour ne pas inclure de commits locaux.
+const syncDevWithMain = async () => {
+  ensureOnDevClean();
+  checkGh();
+
+  console.log("Mise à jour des informations depuis GitHub...");
+  try {
+    runInherit("git", ["fetch", "origin", "dev", "main"]);
+  } catch {
+    fail("Impossible de récupérer les dernières branches depuis GitHub.");
+  }
+
+  ensureDevNotAhead();
+
+  console.log("Mise à jour locale de dev...");
+  try {
+    runInherit("git", ["pull", "--ff-only"]);
+  } catch {
+    fail("Impossible de mettre à jour dev. Vérifie que ta branche locale est propre.");
+  }
+
+  let mainIsAncestor = false;
+  try {
+    run("git", ["merge-base", "--is-ancestor", "origin/main", "origin/dev"]);
+    mainIsAncestor = true;
+  } catch {
+    mainIsAncestor = false;
+  }
+
+  if (mainIsAncestor) {
+    console.log("dev est déjà à jour avec main.");
+    return;
+  }
+
+  const date = new Date().toISOString().replace(/[:.]/g, "-");
+  const syncBranch = `feature/sync-main-${date}`;
+
+  console.log(`Création de la branche de synchronisation ${syncBranch}...`);
+  try {
+    runInherit("git", ["switch", "-c", syncBranch, "origin/dev"]);
+  } catch {
+    fail(`Impossible de créer la branche ${syncBranch}.`);
+  }
+
+  try {
+    console.log("Merge de main dans la branche de synchronisation...");
+    runInherit("git", ["merge", "--no-edit", "origin/main"]);
+
+    console.log(`Push de ${syncBranch}...`);
+    runInherit("git", ["push", "-u", "origin", syncBranch]);
+  } catch {
+    try {
+      runInherit("git", ["merge", "--abort"]);
+    } catch {
+      // Aucun merge en cours : rien à annuler.
+    }
+
+    try {
+      runInherit("git", ["switch", "dev"]);
+    } catch {
+      // L'erreur principale est affichée plus bas.
+    }
+
+    try {
+      runInherit("git", ["branch", "-D", syncBranch]);
+    } catch {
+      // La branche locale sera supprimée manuellement si besoin.
+    }
+
+    fail("Impossible de préparer la branche de synchronisation. Vérifie les conflits, puis relance npm run sync.");
+  }
+
+  console.log("Retour sur dev...");
+  try {
+    runInherit("git", ["switch", "dev"]);
+  } catch {
+    fail(`La branche ${syncBranch} est prête, mais le retour sur dev a échoué. Fais git switch dev.`);
+  }
+
+  try {
+    runInherit("git", ["branch", "-D", syncBranch]);
+  } catch {
+    console.warn(`La branche locale ${syncBranch} n'a pas pu être supprimée.`);
+  }
+
+  let prs = findOpenSyncPr(syncBranch);
+
+  if (prs.length === 0) {
+    console.log("Création de la PR de synchronisation vers dev...");
+
+    const body = [
+      "## Résumé",
+      "Synchronise `main` dans `dev` après une release.",
+      "",
+      "## Tests",
+      "- `quality` et `flow-guard` vérifiés par GitHub Actions",
+      "",
+      "Cette PR est mergée en merge commit pour conserver l'historique."
+    ].join("\n");
+
+    try {
+      runInherit("gh", [
+        "pr", "create",
+        "--base", "dev",
+        "--head", syncBranch,
+        "--title", "chore(dev): synchronise main dans dev",
+        "--body", body
+      ]);
+    } catch {
+      fail("Impossible de créer la PR de synchronisation.");
+    }
+
+    prs = findOpenSyncPr(syncBranch);
+  }
+
+  if (prs.length === 0) {
+    fail("PR de synchronisation introuvable après création.");
+  }
+
+  const number = String(prs[0].number);
+  const url = prs[0].url;
+
+  console.log(`PR de synchronisation #${number} : ${url}`);
+  waitChecks(number);
+
+  console.log("Merge de la PR de synchronisation en merge commit...");
+  try {
+    runInherit("gh", ["pr", "merge", number, "--merge", "--auto"]);
+  } catch {
+    fail("Le merge de la PR de synchronisation a échoué. Vérifie l'état de la PR sur GitHub.");
+  }
+
+  await waitForMerged(number);
+
+  console.log("Mise à jour locale de dev après la synchronisation...");
+  try {
+    runInherit("git", ["pull", "--ff-only"]);
+  } catch {
+    fail("La synchronisation est mergée, mais la mise à jour locale de dev a échoué. Lance git pull --ff-only.");
+  }
+
+  try {
+    runInherit("git", ["push", "origin", "--delete", syncBranch]);
+  } catch {
+    console.warn(`La branche distante ${syncBranch} n'a pas pu être supprimée.`);
+  }
+
+  console.log("dev est maintenant à jour avec main.");
 };
 
 // Attend qu'un workflow soit créé pour le commit de merge sur main.
@@ -191,24 +400,42 @@ const waitForRun = async (sha) => {
 // Prépare la release : vérifie dev, crée la PR dev -> main, attend les checks,
 // puis indique s'il reste l'approbation ou si tout est prêt à être mergé.
 const prepareRelease = async () => {
-  const branch = run("git", ["rev-parse", "--abbrev-ref", "HEAD"]).trim();
-
-  if (branch !== "dev") {
-    fail("Place-toi sur la branche dev avant de lancer la release : git switch dev");
-  }
-
-  const dirty = run("git", ["status", "--porcelain"]).trim();
-  if (dirty) {
-    fail("Des modifications ne sont pas commitées. Commit d'abord.");
-  }
-
+  ensureOnDevClean();
   checkGh();
+
+  // Récupère les dernières informations de main et dev sans modifier le code local.
+  try {
+    runInherit("git", ["fetch", "origin", "dev", "main"]);
+  } catch {
+    fail("Impossible de récupérer les dernières branches depuis GitHub.");
+  }
+
+  ensureDevNotAhead();
 
   console.log("Mise à jour de dev...");
   try {
     runInherit("git", ["pull", "--ff-only"]);
   } catch {
     fail("Impossible de mettre à jour dev. Vérifie que ta branche locale est propre.");
+  }
+
+  const behind = Number(run("git", ["rev-list", "--count", "origin/dev..origin/main"]).trim());
+
+  if (behind > 0) {
+    console.log("dev est en retard sur main. Synchronisation...");
+    try {
+      runNpm(["run", "sync"]);
+    } catch {
+      fail("Impossible de synchroniser dev avec main. Lance npm run sync.");
+    }
+
+    runInherit("git", ["fetch", "origin", "dev", "main"]);
+    ensureDevNotAhead();
+
+    const remainingBehind = Number(run("git", ["rev-list", "--count", "origin/dev..origin/main"]).trim());
+    if (remainingBehind > 0) {
+      fail("dev est encore en retard sur main après la synchronisation. Lance npm run sync.");
+    }
   }
 
   console.log("Vérification locale (npm run ci)...");
@@ -218,12 +445,9 @@ const prepareRelease = async () => {
     fail("La vérification locale a échoué. Corrige les erreurs avant de relancer la release.");
   }
 
-  // Récupère les dernières informations de main et dev sans modifier le code local.
-  runInherit("git", ["fetch", "origin", "dev", "main"]);
+  const changes = run("git", ["diff", "--name-only", "origin/main..origin/dev"]).trim();
 
-  const ahead = Number(run("git", ["rev-list", "--count", "origin/main..origin/dev"]).trim());
-
-  if (ahead === 0) {
+  if (!changes) {
     console.log("Rien à publier : dev est déjà identique à main.");
     process.exit(0);
   }
@@ -302,7 +526,23 @@ const prepareRelease = async () => {
 
 // Merge la release après approbation, attend le déploiement et vérifie le site.
 const mergeRelease = async () => {
+  ensureOnDevClean();
   checkGh();
+
+  try {
+    runInherit("git", ["fetch", "origin", "dev", "main"]);
+  } catch {
+    fail("Impossible de récupérer les dernières branches depuis GitHub.");
+  }
+
+  ensureDevNotAhead();
+
+  console.log("Mise à jour de dev...");
+  try {
+    runInherit("git", ["pull", "--ff-only"]);
+  } catch {
+    fail("Impossible de mettre à jour dev. Vérifie que ta branche locale est propre.");
+  }
 
   const prs = findOpenReleasePr();
 
@@ -344,17 +584,7 @@ const mergeRelease = async () => {
     fail("Le merge a échoué. Vérifie l'état de la PR sur GitHub.");
   }
 
-  // Attend que GitHub marque la PR comme mergée.
-  let merged = viewPr(number);
-  for (let attempt = 0; attempt < 30 && merged.state !== "MERGED"; attempt++) {
-    await sleep(1000);
-    merged = viewPr(number);
-  }
-
-  if (merged.state !== "MERGED") {
-    fail("La PR n'est pas encore marquée comme mergée. Vérifie sur GitHub.");
-  }
-
+  const merged = await waitForMerged(number);
   const mergeCommit = merged.mergeCommit?.oid;
   if (!mergeCommit) {
     fail("Merge commit introuvable après le merge.");
@@ -389,11 +619,22 @@ const mergeRelease = async () => {
 
   console.log(`Site OK (${response.status}) : ${SITE_URL}`);
   console.log(`Commit déployé : ${mergeCommit}`);
+
+  console.log("Synchronisation de dev avec main...");
+  try {
+    runNpm(["run", "sync"]);
+  } catch {
+    console.error("Release publiée, mais la synchronisation de dev a échoué.");
+    console.error("Lance manuellement : npm run sync");
+    process.exitCode = 1;
+  }
 };
 
 // Point d'entrée : on choisit le mode demandé par la commande npm.
 if (MODE === "merge") {
   await mergeRelease();
+} else if (MODE === "sync") {
+  await syncDevWithMain();
 } else {
   await prepareRelease();
 }

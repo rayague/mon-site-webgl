@@ -84,6 +84,12 @@ Après l'approbation d'une autre personne :
 npm run release:merge
 ```
 
+Après le déploiement, le script resynchronise automatiquement `main` dans `dev` avec une PR de synchronisation mergée en merge commit. Si cette étape échoue, relancer manuellement :
+
+```powershell
+npm run sync
+```
+
 Le site public est disponible ici : https://rayague.github.io/mon-site-webgl/
 
 Pour le détail du flux, voir `.github/workflows/pipeline.yml` et `docs/GUIDE-PROJET.md`.
