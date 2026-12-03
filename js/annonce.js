@@ -84,6 +84,34 @@ if (!a) {
   sideFav.innerHTML = favStar + ' <span id="favLabel">Garder sous l’œil</span>';
   syncFavs();
 
+
+    /* --- partage du bulletin --- */
+  const shareButton = document.getElementById('shareBulletin');
+  const shareStatus = document.getElementById('shareStatus');
+
+  shareButton.hidden = false;
+
+  shareButton.addEventListener('click', async () => {
+    const url = `https://rayague.github.io/mon-site-webgl/annonce.html?id=${encodeURIComponent(a.id)}`;
+    shareStatus.textContent = '';
+
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share({ title: a.titre, url });
+        shareStatus.textContent = 'Bulletin partagé.';
+      } else {
+        await navigator.clipboard.writeText(url);
+        shareStatus.textContent = 'Lien du bulletin copié.';
+      }
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      shareStatus.textContent =
+        'Le partage a échoué. Tu peux copier le lien depuis la barre d’adresse.';
+    }
+  });
+
+
+
   /* --- similaires --- */
   const sim = data.filter(x => x.id !== a.id &&
     (x.categorie === a.categorie || x.lieu === a.lieu || Math.abs(x.gravite - a.gravite) <= 1));
