@@ -383,3 +383,7 @@
   .field.half{grid-template-columns:1fr}
   .step::before{font-size:2.1rem}
 }
+
+.btn[hidden] {
+  display: none;
+}
