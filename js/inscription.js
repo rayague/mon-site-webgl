@@ -15,7 +15,7 @@ form.addEventListener("submit", async (event) => {
     password,
     options: {
       emailRedirectTo:
-        "https://rayague.github.io/mon-site-webgl/"
+        "https://mon-site-webgl.vercel.app"
     }
   });
 
