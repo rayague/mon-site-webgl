@@ -1,0 +1,1018 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Démonstration CI/CD — Projet ÉCLIPSE</title>
+<style>
+:root{
+  --navy:#0b1f33; --navy2:#12324f; --ink:#1f2937; --muted:#64748b;
+  --line:#e2e8f0; --bg:#f8fafc; --blue:#1d4ed8;
+  --ok:#15803d; --ok-bg:#f0fdf4;
+  --ko:#b91c1c; --ko-bg:#fef2f2;
+}
+@page{
+  size:A4;
+  margin:16mm 14mm 18mm;
+  @bottom-left{ content:"Projet ÉCLIPSE — Démonstration CI/CD — v1.0"; font-family:"Segoe UI",Arial,sans-serif; font-size:7.5pt; color:#64748b; }
+  @bottom-right{ content:"Page " counter(page) " / " counter(pages); font-family:"Segoe UI",Arial,sans-serif; font-size:7.5pt; color:#64748b; }
+}
+*{ box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+html,body{ margin:0; padding:0; }
+body{
+  font-family:"Segoe UI","Inter",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-size:9.8pt; line-height:1.45; color:var(--ink); background:#fff;
+}
+@media screen{
+  body{ background:#dbe3ec; padding:22px 0; }
+  .doc{ width:210mm; margin:0 auto; background:#fff; padding:14mm; box-shadow:0 10px 30px rgba(15,23,42,.18); }
+}
+@media print{
+  body{ background:#fff; }
+  .doc{ width:auto; margin:0; padding:0; box-shadow:none; }
+}
+p{ margin:5px 0 8px; }
+strong{ color:#0f2740; }
+h3{ font-size:11.2pt; color:#12324f; margin:13px 0 5px; break-after:avoid; }
+h4{ font-size:10.2pt; margin:0; }
+code{
+  font-family:"Cascadia Code","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font-size:8.7pt; background:#eef2f7; color:#0f2740; padding:1px 4px; border-radius:4px;
+}
+.pb{ break-before:page; }
+
+/* ---------- Couverture ---------- */
+.cover{
+  position:relative; overflow:hidden;
+  background:linear-gradient(155deg,#081a2c 0%,#0f2c47 50%,#1e40af 125%);
+  color:#fff; border-radius:18px; padding:22mm 13mm 12mm;
+  min-height:232mm; display:flex; flex-direction:column; justify-content:space-between;
+  break-after:page;
+}
+.cover::after{
+  content:""; position:absolute; right:-60mm; top:-55mm; width:150mm; height:150mm; border-radius:50%;
+  background:radial-gradient(circle,rgba(59,130,246,.5),rgba(59,130,246,0) 65%);
+}
+.cover > *{ position:relative; z-index:1; }
+.kicker{
+  display:inline-block; font-size:8pt; letter-spacing:.18em; text-transform:uppercase;
+  color:#93c5fd; border:1px solid rgba(147,197,253,.45); padding:3px 9px; border-radius:999px;
+}
+.cover h1{ font-size:30pt; line-height:1.08; margin:8mm 0 4mm; font-weight:800; letter-spacing:-.01em; }
+.cover h1 span{ color:#bfdbfe; }
+.cover .sub{ font-size:11.5pt; color:#dbeafe; max-width:150mm; margin:0 0 7mm; }
+.pills{ display:flex; flex-wrap:wrap; gap:7px; }
+.pill{
+  display:inline-flex; align-items:center; gap:6px; font-size:8.6pt; font-weight:600;
+  background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.18);
+  padding:4px 10px; border-radius:999px;
+}
+.pill i{ width:8px; height:8px; border-radius:50%; display:inline-block; }
+.pill.q i{ background:#22d3ee; } .pill.f i{ background:#a78bfa; } .pill.d i{ background:#fbbf24; }
+.goal{
+  border-left:4px solid #fbbf24; background:rgba(255,255,255,.08);
+  padding:9px 12px; border-radius:0 10px 10px 0; font-size:9.6pt; color:#e2e8f0; margin-bottom:7mm;
+}
+.meta-grid{ display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.meta-item{
+  background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14);
+  border-radius:10px; padding:7px 10px;
+}
+.meta-item span{ display:block; font-size:7.2pt; text-transform:uppercase; letter-spacing:.1em; color:#93c5fd; margin-bottom:2px; }
+.meta-item strong{ color:#fff; font-size:9.6pt; }
+.cover-label{ font-size:7.2pt; text-transform:uppercase; letter-spacing:.14em; color:#93c5fd; margin-bottom:5px; }
+.cover-roles{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+.cover-role{
+  display:inline-flex; align-items:center; gap:6px; font-size:8.6pt;
+  background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16);
+  padding:4px 10px 4px 6px; border-radius:999px;
+}
+.dot{ width:9px; height:9px; border-radius:50%; display:inline-block; }
+.d-ray{ background:#60a5fa; } .d-elvis{ background:#22d3ee; }
+.d-beth{ background:#a78bfa; } .d-rene{ background:#fbbf24; }
+.cover-note{ font-size:8pt; color:#94a3b8; margin:0; }
+
+/* ---------- Sommaire ---------- */
+.toc{
+  border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin:0 0 14px;
+  background:#f8fafc; break-inside:avoid;
+}
+.toc-title{ font-weight:800; color:var(--navy); font-size:9pt; text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px; }
+.toc-grid{ display:grid; grid-template-columns:1fr 1fr; gap:4px 18px; font-size:9.2pt; }
+.toc-item span{
+  display:inline-flex; width:17px; height:17px; border-radius:5px; background:var(--navy); color:#fff;
+  font-size:7.5pt; align-items:center; justify-content:center; margin-right:7px; font-weight:700;
+}
+
+/* ---------- Titres ---------- */
+h2.sec{
+  font-size:15pt; color:var(--navy); border-bottom:2px solid var(--navy);
+  padding-bottom:4px; margin:22px 0 10px; display:flex; gap:10px; align-items:center; break-after:avoid;
+}
+.sec-num{
+  display:inline-flex; width:24px; height:24px; border-radius:7px; background:var(--navy); color:#fff;
+  align-items:center; justify-content:center; font-size:10pt; font-weight:800; flex:none;
+}
+.lead{ font-size:10pt; color:#334155; }
+
+/* ---------- Tableaux ---------- */
+table{ width:100%; border-collapse:collapse; margin:8px 0 12px; font-size:9.2pt; }
+thead{ display:table-header-group; }
+th{ background:var(--navy); color:#fff; text-align:left; padding:7px 9px; font-size:8.8pt; font-weight:600; }
+td{ padding:7px 9px; border-bottom:1px solid var(--line); vertical-align:top; }
+tbody tr:nth-child(even) td{ background:#f8fafc; }
+tr{ break-inside:avoid; }
+
+/* ---------- Badges / avatars ---------- */
+.badge{ display:inline-block; padding:1px 7px; border-radius:999px; font-size:8pt; font-weight:700; white-space:nowrap; }
+.badge.ok{ background:#dcfce7; color:#166534; }
+.badge.ko{ background:#fee2e2; color:#991b1b; }
+.badge.na{ background:#e2e8f0; color:#475569; }
+.badge.q{ background:#cffafe; color:#155e75; }
+.badge.f{ background:#ede9fe; color:#5b21b6; }
+.badge.d{ background:#fef3c7; color:#92400e; }
+.av{
+  display:inline-flex; width:19px; height:19px; border-radius:50%; color:#fff;
+  font-size:8pt; font-weight:700; align-items:center; justify-content:center;
+  vertical-align:-4px; margin-right:5px; flex:none;
+}
+.a-ray{ background:#1d4ed8; } .a-elvis{ background:#0e7490; }
+.a-beth{ background:#6d28d9; } .a-rene{ background:#b45309; }
+
+/* ---------- Schéma du flux ---------- */
+.flow{ display:flex; flex-wrap:wrap; align-items:stretch; gap:6px; margin:8px 0 8px; }
+.flow .node{
+  flex:1 1 0; min-width:92px; background:#f8fafc; border:1px solid var(--line);
+  border-top:4px solid var(--c,#1d4ed8); border-radius:8px; padding:7px 8px;
+  font-size:8.2pt; line-height:1.3; break-inside:avoid;
+}
+.flow .node strong{ display:block; color:#0f2740; font-size:8.4pt; margin-bottom:2px; }
+.flow .arrow{ align-self:center; color:#94a3b8; font-weight:800; font-size:12pt; }
+.flow-note{ font-size:8.4pt; color:var(--muted); margin:-2px 0 12px; }
+
+/* ---------- Matrice ---------- */
+.matrix td.act.ray{ background:#eff6ff !important; border-left:3px solid #1d4ed8; }
+.matrix td.act.elvis{ background:#ecfeff !important; border-left:3px solid #0e7490; }
+.matrix td.act.beth{ background:#f5f3ff !important; border-left:3px solid #6d28d9; }
+.matrix td.act.rene{ background:#fffbeb !important; border-left:3px solid #b45309; }
+.matrix td.obs{ color:#64748b; font-size:8.7pt; background:#f8fafc !important; }
+.legend{ font-size:8.2pt; color:var(--muted); margin:-4px 0 12px; }
+
+/* ---------- Cartes / encadrés ---------- */
+.grid2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.card{ border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:#fff; break-inside:avoid; }
+.card h3{ margin-top:0; }
+.callout{
+  background:#eff6ff; border:1px solid #bfdbfe; border-left:5px solid #2563eb;
+  border-radius:10px; padding:9px 12px; margin:8px 0 12px; font-size:9.5pt;
+}
+.rules{
+  background:#fff7ed; border:1px solid #fed7aa; border-left:5px solid #ea580c;
+  border-radius:10px; padding:10px 14px; margin:6px 0 12px;
+}
+.rules ul{ margin:4px 0 0; padding-left:18px; }
+.rules li{ margin:3px 0; }
+
+/* ---------- Blocs de commandes ---------- */
+.cmd-title{
+  font-size:8.2pt; font-weight:700; color:var(--navy); margin:8px 0 3px;
+  display:flex; align-items:center; gap:6px; break-after:avoid;
+}
+.cmd-title::before{ content:""; width:8px; height:8px; border-radius:50%; background:var(--c,#1d4ed8); flex:none; }
+.cmd{
+  background:#0b1f33; color:#e5eef7; border-radius:8px; padding:10px 12px;
+  font-family:"Cascadia Code","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font-size:8.6pt; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere;
+  margin:4px 0 10px; border-left:4px solid var(--c,#1d4ed8); break-inside:avoid;
+}
+.cmd .c{ color:#8fb3cc; }
+.code{
+  background:#f8fafc; border:1px solid var(--line); border-left:4px solid #94a3b8;
+  border-radius:8px; padding:8px 10px;
+  font-family:"Cascadia Code","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font-size:8.8pt; white-space:pre-wrap; margin:5px 0 10px; break-inside:avoid;
+}
+
+/* ---------- Résultats / explications ---------- */
+.result{ border-radius:8px; padding:8px 12px; margin:6px 0 10px; border-left:4px solid; font-size:9.4pt; break-inside:avoid; }
+.result.ok{ background:var(--ok-bg); border-color:var(--ok); }
+.result.ko{ background:var(--ko-bg); border-color:var(--ko); }
+.res-label{
+  display:inline-block; font-size:7.4pt; font-weight:800; text-transform:uppercase;
+  letter-spacing:.07em; padding:1px 6px; border-radius:4px; margin-right:6px;
+}
+.ok .res-label{ background:#bbf7d0; color:#166534; }
+.ko .res-label{ background:#fecaca; color:#991b1b; }
+.out{
+  font-family:"Cascadia Code","SFMono-Regular",Consolas,monospace; font-size:8.8pt;
+  background:rgba(255,255,255,.65); border-radius:6px; padding:6px 8px; margin-top:6px;
+}
+.explain{
+  background:#f1f5f9; border-left:4px solid var(--c,#1d4ed8); padding:8px 12px;
+  border-radius:0 8px 8px 0; font-style:italic; margin:6px 0 10px; break-inside:avoid;
+}
+.explain .q-tag{
+  display:block; font-style:normal; font-size:7.6pt; text-transform:uppercase;
+  letter-spacing:.07em; color:var(--c,#1d4ed8); font-weight:800; margin-bottom:3px;
+}
+
+/* ---------- Tests ---------- */
+.test-sec.q{ --c:#0e7490; --c2:#0891b2; --cbg:#ecfeff; }
+.test-sec.f{ --c:#6d28d9; --c2:#8b5cf6; --cbg:#f5f3ff; }
+.test-sec.d{ --c:#b45309; --c2:#d97706; --cbg:#fffbeb; }
+.test-head{
+  background:linear-gradient(90deg,var(--c),var(--c2)); color:#fff;
+  border-radius:10px; padding:10px 14px; display:flex; align-items:center;
+  flex-wrap:wrap; gap:10px; margin:0 0 10px; break-after:avoid;
+}
+.test-badge{
+  background:rgba(255,255,255,.2); border:1px solid rgba(255,255,255,.38);
+  color:#fff; font-size:7.8pt; font-weight:800; letter-spacing:.08em;
+  padding:3px 8px; border-radius:999px; white-space:nowrap;
+}
+.test-head h2{ color:#fff; border:0; margin:0; padding:0; font-size:16pt; line-height:1.1; }
+.test-tag{
+  margin-left:auto; font-size:8.4pt; background:rgba(255,255,255,.16);
+  padding:3px 9px; border-radius:999px; white-space:nowrap;
+}
+.test-sec h3{ color:var(--c); }
+.objective{
+  background:var(--cbg); border-left:4px solid var(--c); border-radius:0 8px 8px 0;
+  padding:8px 12px; margin:6px 0 10px; font-size:9.6pt; break-inside:avoid;
+}
+.objective .o-tag{
+  display:block; font-size:7.4pt; text-transform:uppercase; letter-spacing:.08em;
+  font-weight:800; color:var(--c); margin-bottom:2px;
+}
+.people{ display:grid; grid-template-columns:1fr 1fr; gap:5px 10px; margin:6px 0 10px; }
+.person{
+  display:flex; align-items:flex-start; gap:7px; font-size:9pt;
+  background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:6px 8px;
+  break-inside:avoid;
+}
+.person .av{ margin-top:1px; }
+.step{ margin:10px 0 14px; }
+.step h4{ display:flex; align-items:center; gap:8px; margin:0 0 4px; break-after:avoid; }
+.step .n{
+  display:inline-flex; width:20px; height:20px; border-radius:50%; background:var(--c);
+  color:#fff; align-items:center; justify-content:center; font-size:9pt; font-weight:800; flex:none;
+}
+
+/* ---------- Critères ---------- */
+.criteria{ list-style:none; padding:0; margin:6px 0 10px; display:grid; gap:4px; }
+.criteria li{ padding-left:24px; position:relative; font-size:9.4pt; break-inside:avoid; }
+.criteria li::before{
+  content:"✓"; position:absolute; left:0; top:1px; width:16px; height:16px; border-radius:4px;
+  background:#dcfce7; color:#15803d; font-weight:800; font-size:9pt;
+  display:flex; align-items:center; justify-content:center;
+}
+
+/* ---------- Couverture des tests / à compléter ---------- */
+.covered{ display:grid; grid-template-columns:1fr 1fr; gap:5px 14px; margin:8px 0; }
+.covered div{ padding-left:22px; position:relative; font-size:9.4pt; break-inside:avoid; }
+.covered div::before{
+  content:"✓"; position:absolute; left:0; top:1px; width:16px; height:16px; border-radius:50%;
+  background:#dcfce7; color:#15803d; font-size:8.5pt; font-weight:800;
+  display:flex; align-items:center; justify-content:center;
+}
+.todo{ list-style:none; padding:0; margin:8px 0; }
+.todo li{
+  background:#fffbeb; border:1px solid #fde68a; border-left:4px solid #d97706;
+  border-radius:8px; padding:7px 10px; margin:5px 0; font-size:9.4pt; break-inside:avoid;
+}
+.todo li::before{ content:"☐"; font-weight:800; color:#b45309; margin-right:7px; }
+
+/* ---------- Citations orales ---------- */
+.quote{
+  background:#f8fafc; border-left:4px solid var(--c,#1d4ed8); border-radius:0 10px 10px 0;
+  padding:10px 12px; margin:8px 0 12px; font-style:italic; break-inside:avoid;
+}
+.quote .q-tag{
+  display:block; font-style:normal; font-size:7.8pt; text-transform:uppercase;
+  letter-spacing:.07em; color:var(--c,#1d4ed8); font-weight:800; margin-bottom:3px;
+}
+.q1{ --c:#0e7490; } .q2{ --c:#6d28d9; } .q3{ --c:#b45309; }
+.end{ text-align:center; font-size:8pt; color:var(--muted); margin-top:18px; }
+</style>
+</head>
+<body>
+<main class="doc">
+
+<!-- ================= COUVERTURE ================= -->
+<section class="cover">
+  <div>
+    <span class="kicker">Plan de démonstration</span>
+    <h1>Démonstration CI/CD<br><span>Projet ÉCLIPSE</span></h1>
+    <p class="sub">Tests <strong>quality</strong>, <strong>flow-guard</strong> et <strong>deploy</strong> : provoquer l’erreur, vérifier que le pipeline la détecte, corriger, puis obtenir un déploiement vert.</p>
+    <div class="pills">
+      <span class="pill q"><i></i>Test 1 — quality</span>
+      <span class="pill f"><i></i>Test 2 — flow-guard</span>
+      <span class="pill d"><i></i>Test 3 — deploy</span>
+    </div>
+  </div>
+
+  <div>
+    <div class="goal"><strong>Objectif :</strong> démontrer le pipeline GitHub Actions, provoquer des erreurs contrôlées, vérifier que le pipeline les détecte, corriger, puis obtenir un déploiement vert.</div>
+    <div class="meta-grid">
+      <div class="meta-item"><span>Version</span><strong>1.0</strong></div>
+      <div class="meta-item"><span>Date</span><strong>17 décembre 2026</strong></div>
+      <div class="meta-item"><span>Projet</span><strong>ÉCLIPSE — HTML/CSS/JS + Supabase</strong></div>
+      <div class="meta-item"><span>Pipeline</span><strong>GitHub Actions · GitHub Pages · Vercel</strong></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="cover-label">Équipe</div>
+    <div class="cover-roles">
+      <span class="cover-role"><i class="dot d-ray"></i><strong>Ray</strong> — pilote</span>
+      <span class="cover-role"><i class="dot d-elvis"></i><strong>Elvis</strong> — qualité</span>
+      <span class="cover-role"><i class="dot d-beth"></i><strong>Bethsaida</strong> — qualité / flux</span>
+      <span class="cover-role"><i class="dot d-rene"></i><strong>Rene</strong> — deploy / release</span>
+    </div>
+    <p class="cover-note">Document de travail — version 1.0 — 17 décembre 2026</p>
+  </div>
+</section>
+
+<!-- ================= SOMMAIRE ================= -->
+<div class="toc">
+  <div class="toc-title">Sommaire</div>
+  <div class="toc-grid">
+    <div class="toc-item"><span>1</span>Vue d’ensemble</div>
+    <div class="toc-item"><span>6</span>Récapitulatif des commandes</div>
+    <div class="toc-item"><span>2</span>Prérequis avant la démonstration</div>
+    <div class="toc-item"><span>7</span>Problèmes fréquents</div>
+    <div class="toc-item"><span>3</span>Test 1 — quality</div>
+    <div class="toc-item"><span>8</span>Ce que ces tests couvrent</div>
+    <div class="toc-item"><span>4</span>Test 2 — flow-guard</div>
+    <div class="toc-item"><span>9</span>Points à compléter pour la grille</div>
+    <div class="toc-item"><span>5</span>Test 3 — deploy</div>
+    <div class="toc-item"><span>10</span>Phrases clés pour l’oral</div>
+  </div>
+</div>
+
+<!-- ================= 1. VUE D'ENSEMBLE ================= -->
+<h2 class="sec"><span class="sec-num">1</span> Vue d’ensemble</h2>
+<p class="lead">Ce document décrit la démonstration du pipeline CI/CD du projet <strong>ÉCLIPSE</strong> (site statique HTML/CSS/JS + Supabase). Trois erreurs contrôlées sont provoquées : chacune doit être détectée par le job concerné, bloquer la suite, puis être corrigée jusqu’au retour au vert.</p>
+
+<table>
+  <thead>
+    <tr><th style="width:9%">Test</th><th style="width:15%">Job ciblé</th><th style="width:38%">Erreur volontaire</th><th style="width:38%">Résultat attendu</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>1</strong></td>
+      <td><span class="badge q">quality</span></td>
+      <td>Suppression de l’annonce <code>id 30</code> dans <code>data/annonces.json</code></td>
+      <td><span class="badge ko">quality rouge</span> <span class="badge ok">flow-guard vert</span> <span class="badge na">pas de déploiement</span></td>
+    </tr>
+    <tr>
+      <td><strong>2</strong></td>
+      <td><span class="badge f">flow-guard</span></td>
+      <td>PR d’une branche <code>feature/*</code> directement vers <code>main</code></td>
+      <td><span class="badge ok">quality vert</span> <span class="badge ko">flow-guard rouge</span> <span class="badge na">pas de déploiement</span></td>
+    </tr>
+    <tr>
+      <td><strong>3</strong></td>
+      <td><span class="badge d">deploy</span></td>
+      <td>Suppression de <code>assets/.gitkeep</code></td>
+      <td><span class="badge ok">quality vert</span> <span class="badge ok">flow-guard vert</span> <span class="badge ko">deploy rouge</span> puis <span class="badge ok">déploiement vert</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Schéma du flux</h3>
+<div class="flow">
+  <div class="node" style="--c:#1d4ed8"><strong>feature/*</strong>Branche de travail</div>
+  <div class="arrow">→</div>
+  <div class="node" style="--c:#6d28d9"><strong>PR → dev</strong>quality + flow-guard</div>
+  <div class="arrow">→</div>
+  <div class="node" style="--c:#15803d"><strong>Auto-merge</strong>squash dans dev</div>
+  <div class="arrow">→</div>
+  <div class="node" style="--c:#b45309"><strong>Release dev → main</strong>PR + approbation Rene</div>
+  <div class="arrow">→</div>
+  <div class="node" style="--c:#0e7490"><strong>Deploy</strong>GitHub Pages · Vercel vérifié à part</div>
+</div>
+<p class="flow-note">Un check rouge bloque la suite : pas d’auto-merge, pas de release, pas de déploiement.</p>
+
+<h3>Matrice des responsabilités</h3>
+<table class="matrix">
+  <thead>
+    <tr>
+      <th style="width:13%">Test</th>
+      <th style="width:21.75%"><span class="av a-ray">R</span>Ray</th>
+      <th style="width:21.75%"><span class="av a-elvis">E</span>Elvis</th>
+      <th style="width:21.75%"><span class="av a-beth">B</span>Bethsaida</th>
+      <th style="width:21.75%"><span class="av a-rene">Re</span>Rene</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>1 — quality</strong></td>
+      <td class="act ray">Baseline, pilotage et narration</td>
+      <td class="act elvis">Crée la branche, supprime l’annonce id 30, pousse</td>
+      <td class="act beth">Restaure l’annonce, renforce la validation, pousse</td>
+      <td class="obs">Observe les checks</td>
+    </tr>
+    <tr>
+      <td><strong>2 — flow-guard</strong></td>
+      <td class="obs">Observe et explique</td>
+      <td class="obs">Observe</td>
+      <td class="act beth">Crée la branche, ouvre la PR vers main, corrige vers dev, nettoie</td>
+      <td class="obs">Observe</td>
+    </tr>
+    <tr>
+      <td><strong>3 — deploy</strong></td>
+      <td class="act ray">Lance <code>npm run release</code> et <code>release:merge</code></td>
+      <td class="act elvis">Vérifie les checks et le résultat</td>
+      <td class="act beth">Vérifie les checks et le résultat</td>
+      <td class="act rene">Casse deploy, approuve la release, répare assets, vérifie Vercel</td>
+    </tr>
+  </tbody>
+</table>
+<p class="legend">Cellule colorée = la personne agit ou vérifie ; cellule grise = la personne observe.</p>
+
+<h3>Rôles</h3>
+<table>
+  <thead><tr><th style="width:18%">Personne</th><th style="width:52%">Rôle principal</th><th style="width:30%">Interventions</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><span class="av a-ray">R</span><strong>Ray</strong></td>
+      <td>Pilote, baseline, <code>npm run release</code> et <code>npm run release:merge</code>, narration du pipeline</td>
+      <td>Tests 1 et 3</td>
+    </tr>
+    <tr>
+      <td><span class="av a-elvis">E</span><strong>Elvis</strong></td>
+      <td>Test 1 : provoque l’erreur quality</td>
+      <td>Test 1</td>
+    </tr>
+    <tr>
+      <td><span class="av a-beth">B</span><strong>Bethsaida</strong></td>
+      <td>Test 1 : corrige l’erreur quality ; Test 2 : provoque et corrige flow-guard</td>
+      <td>Tests 1 et 2</td>
+    </tr>
+    <tr>
+      <td><span class="av a-rene">Re</span><strong>Rene</strong></td>
+      <td>Test 3 : provoque et corrige l’erreur deploy ; approuve la release ; vérifie Vercel</td>
+      <td>Test 3</td>
+    </tr>
+  </tbody>
+</table>
+<div class="callout"><strong>Participation :</strong> tous les membres participent — chacun exécute au moins une commande et explique un résultat.</div>
+
+<!-- ================= 2. PRÉREQUIS ================= -->
+<h2 class="sec"><span class="sec-num">2</span> Prérequis avant la démonstration</h2>
+
+<div class="grid2">
+  <div class="card">
+    <h3>2.1 État du dépôt</h3>
+    <div class="cmd">git switch dev
+git pull --ff-only
+git status
+npm ci
+npm run ci
+git log --oneline -5</div>
+    <div class="result ok">
+      <span class="res-label">Attendu</span>
+      <code>git status</code> : arbre propre.<br>
+      <code>npm run ci</code> : <strong>OK : 30 annonces valides.</strong><br>
+      Branche <code>dev</code> à jour avec <code>origin/dev</code>.
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>2.2 Outils</h3>
+    <div class="cmd">gh auth status
+node --version
+npm --version</div>
+    <ul style="margin:4px 0 0; padding-left:18px; font-size:9.2pt;">
+      <li>Node.js 24 ou supérieur.</li>
+      <li><code>gh</code> connecté au compte GitHub.</li>
+      <li>Un onglet GitHub Actions ouvert.</li>
+      <li>Un onglet Pull requests ouvert.</li>
+      <li>Le compte GitHub de Rene disponible pour l’approbation de la release.</li>
+    </ul>
+  </div>
+</div>
+
+<h3>2.3 Règles à respecter</h3>
+<div class="rules">
+  <ul>
+    <li>Ne jamais travailler directement sur <code>dev</code> ou <code>main</code>.</li>
+    <li>Toujours utiliser une branche <code>feature/*</code>.</li>
+    <li>Ne pas supprimer d’annonce dans Supabase : la démonstration se fait sur <code>data/annonces.json</code>.</li>
+    <li>Ne pas lancer <code>npm run release</code> avant que les checks de la PR soient verts.</li>
+    <li>L’approbation de la PR <code>dev → main</code> doit être faite par une autre personne que l’auteur de la PR.</li>
+    <li>Le job <code>deploy</code> concerne GitHub Pages. Vercel est vérifié séparément.</li>
+  </ul>
+</div>
+
+<!-- ================= 3. TEST 1 ================= -->
+<section class="pb test-sec q">
+  <div class="test-head">
+    <span class="test-badge">TEST 1 / 3</span>
+    <h2>quality</h2>
+    <span class="test-tag">Données invalides</span>
+  </div>
+
+  <div class="objective">
+    <span class="o-tag">Objectif</span>
+    Montrer que le job <strong>quality</strong> détecte une incohérence dans les données et bloque la fusion.
+  </div>
+
+  <div class="people">
+    <div class="person"><span class="av a-elvis">E</span><span><strong>Elvis</strong> — crée la branche et supprime l’annonce.</span></div>
+    <div class="person"><span class="av a-beth">B</span><span><strong>Bethsaida</strong> — restaure l’annonce et renforce la validation.</span></div>
+    <div class="person"><span class="av a-ray">R</span><span><strong>Ray</strong> — pilotage et explication.</span></div>
+    <div class="person"><span class="av a-rene">Re</span><span><strong>Rene</strong> — observation des checks.</span></div>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">1</span> Baseline</h4>
+    <div class="cmd-title">Ray</div>
+    <div class="cmd">git switch dev
+git pull --ff-only
+npm run ci</div>
+    <div class="result ok"><span class="res-label">Attendu</span> <strong>OK : 30 annonces valides.</strong></div>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">2</span> Créer la branche et casser les données</h4>
+    <div class="cmd-title">Elvis</div>
+    <div class="cmd">git switch -c feature/demo-quality</div>
+    <p>Dans VS Code, ouvrir <code>data/annonces.json</code> et supprimer proprement l’objet dont l’identifiant est <code>"id": 30</code>. Ne pas laisser de virgule orpheline : le fichier doit rester un JSON valide.</p>
+    <p>Puis lancer :</p>
+    <div class="cmd">npm run ci</div>
+    <div class="result ko">
+      <span class="res-label">Échec attendu</span>
+      <div class="out">Annonce ...
+Attendu : 30 annonces, trouvé : 29</div>
+      Le script <code>scripts/validate-data.mjs</code> sort avec un code d’erreur, donc <code>npm run ci</code> échoue.
+    </div>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">3</span> Commit et push</h4>
+    <div class="cmd-title">Elvis</div>
+    <div class="cmd">git add data/annonces.json
+git commit -m "test: supprime volontairement une annonce"
+npm run push</div>
+    <p><code>npm run push</code> :</p>
+    <ul style="margin:2px 0 6px; padding-left:18px;">
+      <li>pousse la branche <code>feature/demo-quality</code> ;</li>
+      <li>crée la PR vers <code>dev</code> ;</li>
+      <li>active l’auto-merge en squash.</li>
+    </ul>
+    <p>Noter le numéro de PR affiché.</p>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">4</span> Observer l’échec</h4>
+    <div class="cmd">gh pr checks &lt;NUMERO_PR&gt;</div>
+    <table>
+      <thead><tr><th>Check</th><th>État</th></tr></thead>
+      <tbody>
+        <tr><td>quality</td><td><span class="badge ko">Rouge / échec</span></td></tr>
+        <tr><td>flow-guard</td><td><span class="badge ok">Vert</span></td></tr>
+        <tr><td>deploy</td><td><span class="badge na">Non lancé</span></td></tr>
+      </tbody>
+    </table>
+    <div class="explain">
+      <span class="q-tag">Explication à dire</span>
+      « La branche <code>feature/demo-quality</code> respecte le flux autorisé, donc flow-guard passe. En revanche, quality échoue car <code>check:data</code> attend exactement 30 annonces. Le déploiement n’est pas déclenché. »
+    </div>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">5</span> Correction</h4>
+    <div class="cmd-title">Bethsaida</div>
+    <p>Restaurer le fichier depuis <code>origin/dev</code>, pas depuis le commit cassé :</p>
+    <div class="cmd">git restore --source=origin/dev -- data/annonces.json</div>
+    <p>Ajouter aussi <code>source</code> et <code>gravite</code> dans <code>REQUIRED</code> dans <code>scripts/validate-data.mjs</code> :</p>
+    <div class="code">const REQUIRED = [
+  "id", "titre", "categorie", "lieu", "date", "statut",
+  "extrait", "recit", "date_pub", "image", "source", "gravite"
+];</div>
+    <p>Cette modification est un vrai changement : elle évite une PR vide et renforce le contrôle des données.</p>
+    <p>Vérifier :</p>
+    <div class="cmd">npm run ci</div>
+    <div class="result ok"><span class="res-label">Attendu</span> <strong>OK : 30 annonces valides.</strong></div>
+    <p>Commiter et pousser :</p>
+    <div class="cmd">git add data/annonces.json scripts/validate-data.mjs
+git commit -m "fix: restaure l'annonce et renforce la validation"
+git push</div>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">6</span> Vérifier le retour au vert</h4>
+    <div class="cmd">gh pr checks &lt;NUMERO_PR&gt;</div>
+    <div class="result ok">
+      <span class="res-label">Attendu</span>
+      <strong>quality</strong> : vert.<br>
+      <strong>flow-guard</strong> : vert.<br>
+      Auto-merge squash dans <code>dev</code>.
+    </div>
+    <p>Ray récupère la mise à jour :</p>
+    <div class="cmd-title">Ray</div>
+    <div class="cmd">git switch dev
+git pull --ff-only</div>
+  </div>
+
+  <h3>Critères de réussite du test 1</h3>
+  <ul class="criteria">
+    <li>quality a échoué sur la suppression de l’annonce.</li>
+    <li>deploy ne s’est pas lancé.</li>
+    <li>La correction a été expliquée.</li>
+    <li><code>npm run ci</code> est repassé au vert.</li>
+    <li>La PR a été fusionnée dans <code>dev</code>.</li>
+  </ul>
+</section>
+
+<!-- ================= 4. TEST 2 ================= -->
+<section class="pb test-sec f">
+  <div class="test-head">
+    <span class="test-badge">TEST 2 / 3</span>
+    <h2>flow-guard</h2>
+    <span class="test-tag">Sens de PR interdit</span>
+  </div>
+
+  <div class="objective">
+    <span class="o-tag">Objectif</span>
+    Montrer que <strong>flow-guard</strong> détecte une PR qui ne respecte pas le sens autorisé, même si <strong>quality</strong> est vert.
+  </div>
+
+  <div class="people">
+    <div class="person"><span class="av a-beth">B</span><span><strong>Bethsaida</strong> — crée la branche, ouvre la mauvaise PR, puis la corrige.</span></div>
+    <div class="person"><span class="av a-ray">R</span><span><strong>Ray</strong> — observe et explique le résultat.</span></div>
+    <div class="person"><span class="av a-elvis">E</span><span><strong>Elvis</strong> — observe.</span></div>
+    <div class="person"><span class="av a-rene">Re</span><span><strong>Rene</strong> — observe.</span></div>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">1</span> Créer une branche avec une modification réelle</h4>
+    <div class="cmd-title">Bethsaida</div>
+    <div class="cmd">git switch dev
+git pull --ff-only
+git switch -c feature/demo-flow</div>
+    <p>Modifier <code>README.md</code> en ajoutant une ligne de test, par exemple :</p>
+    <div class="code">&lt;!-- Démonstration flow-guard --&gt;</div>
+    <p>Puis :</p>
+    <div class="cmd">git add README.md
+git commit -m "test: démontre flow-guard"
+git push -u origin feature/demo-flow</div>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">2</span> Ouvrir volontairement une PR vers main</h4>
+    <div class="cmd">gh pr create --base main --head feature/demo-flow --title "test: flow-guard" --body "Test volontaire : PR d'une branche feature vers main"</div>
+    <p>Noter le numéro de PR.</p>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">3</span> Observer l’échec</h4>
+    <div class="cmd">gh pr checks &lt;NUMERO_PR&gt;</div>
+    <table>
+      <thead><tr><th>Check</th><th>État</th></tr></thead>
+      <tbody>
+        <tr><td>quality</td><td><span class="badge ok">Vert</span></td></tr>
+        <tr><td>flow-guard</td><td><span class="badge ko">Rouge</span></td></tr>
+        <tr><td>deploy</td><td><span class="badge na">Non lancé</span></td></tr>
+      </tbody>
+    </table>
+    <div class="explain">
+      <span class="q-tag">Explication à dire</span>
+      « quality passe parce que le code est valide. Mais flow-guard refuse la PR car une PR vers <code>main</code> doit venir de <code>dev</code> ou de <code>hotfix/*</code>. Une branche <code>feature/*</code> ne peut pas aller directement en production. »
+    </div>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">4</span> Corriger le sens de la PR</h4>
+    <p>Fermer la mauvaise PR :</p>
+    <div class="cmd">gh pr close &lt;NUMERO_PR&gt;</div>
+    <p>Créer la même PR vers la bonne branche :</p>
+    <div class="cmd">gh pr create --base dev --head feature/demo-flow --title "test: flow-guard corrigé" --body "Même changement, mais PR vers dev"</div>
+    <p>Noter le nouveau numéro de PR. Vérifier :</p>
+    <div class="cmd">gh pr checks &lt;NOUVEAU_NUMERO&gt;</div>
+    <div class="result ok">
+      <span class="res-label">Attendu</span>
+      <strong>quality</strong> : vert.<br>
+      <strong>flow-guard</strong> : vert.
+    </div>
+    <p>Cette PR est une démonstration : on ne la fusionne pas.</p>
+    <p>Fermer la PR verte et nettoyer :</p>
+    <div class="cmd">gh pr close &lt;NOUVEAU_NUMERO&gt;
+git switch dev
+git branch -D feature/demo-flow
+git push origin --delete feature/demo-flow</div>
+  </div>
+
+  <h3>Critères de réussite du test 2</h3>
+  <ul class="criteria">
+    <li>quality était vert.</li>
+    <li>flow-guard était rouge sur la PR vers <code>main</code>.</li>
+    <li>flow-guard est repassé au vert avec une PR vers <code>dev</code>.</li>
+    <li>Aucun déploiement n’a été déclenché.</li>
+    <li>La branche de test a été supprimée.</li>
+  </ul>
+</section>
+
+<!-- ================= 5. TEST 3 ================= -->
+<section class="pb test-sec d">
+  <div class="test-head">
+    <span class="test-badge">TEST 3 / 3</span>
+    <h2>deploy</h2>
+    <span class="test-tag">Livrable incomplet</span>
+  </div>
+
+  <div class="objective">
+    <span class="o-tag">Objectif</span>
+    Montrer que <strong>quality</strong> et <strong>flow-guard</strong> peuvent être verts, mais que le job <strong>deploy</strong> échoue à cause d’un fichier manquant dans le livrable, puis repasse au vert après correction.
+  </div>
+
+  <div class="people">
+    <div class="person"><span class="av a-rene">Re</span><span><strong>Rene</strong> — provoque l’erreur deploy, corrige, approuve la release.</span></div>
+    <div class="person"><span class="av a-ray">R</span><span><strong>Ray</strong> — lance <code>npm run release</code> et <code>npm run release:merge</code>.</span></div>
+    <div class="person"><span class="av a-elvis">E</span><span><strong>Elvis</strong> — vérifie les checks et le résultat.</span></div>
+    <div class="person"><span class="av a-beth">B</span><span><strong>Bethsaida</strong> — vérifie les checks et le résultat.</span></div>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">1</span> Créer la branche et supprimer assets/.gitkeep</h4>
+    <div class="cmd-title">Rene</div>
+    <div class="cmd">git switch dev
+git pull --ff-only
+git switch -c feature/demo-deploy</div>
+    <p>Supprimer le fichier :</p>
+    <div class="cmd">git rm assets/.gitkeep</div>
+    <p><strong>Pourquoi ce choix :</strong> <code>assets/</code> contient uniquement <code>.gitkeep</code>. En supprimant ce fichier, le dossier <code>assets</code> n’existera plus dans le checkout propre du runner GitHub Actions. Le job deploy fait :</p>
+    <div class="code">cp -R *.html css js data assets _site/</div>
+    <p>Il échouera donc sur <code>assets</code>.</p>
+    <p>Vérifier que quality passe quand même :</p>
+    <div class="cmd">npm run ci</div>
+    <div class="result ok"><span class="res-label">Attendu</span> <strong>OK : 30 annonces valides.</strong></div>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">2</span> Pousser la branche</h4>
+    <div class="cmd-title">Rene</div>
+    <div class="cmd">git add -A
+git commit -m "test: supprime assets pour casser le deploiement"
+npm run push</div>
+    <p>Noter le numéro de PR. Vérifier :</p>
+    <div class="cmd">gh pr checks &lt;NUMERO_PR&gt;</div>
+    <div class="result ok">
+      <span class="res-label">Attendu</span>
+      <strong>quality</strong> : vert.<br>
+      <strong>flow-guard</strong> : vert.<br>
+      Auto-merge dans <code>dev</code>.
+    </div>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">3</span> Préparer la release</h4>
+    <div class="cmd-title">Ray</div>
+    <div class="cmd">git switch dev
+git pull --ff-only
+npm run release</div>
+    <p>Le script crée la PR <code>dev → main</code> et attend les checks.</p>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">4</span> Approuver la release</h4>
+    <p>Rene approuve depuis son compte GitHub, sur le web ou avec :</p>
+    <div class="cmd">gh pr review &lt;NUMERO_PR_RELEASE&gt; --approve</div>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">5</span> Déclencher le déploiement et montrer l’échec</h4>
+    <div class="cmd-title">Ray</div>
+    <div class="cmd">npm run release:merge</div>
+    <p>Le script merge la PR dans <code>main</code>, puis attend le workflow déclenché par le commit de merge.</p>
+    <div class="result ko">
+      <span class="res-label">Attendu</span>
+      <strong>quality</strong> sur <code>main</code> : vert.<br>
+      <strong>deploy</strong> : rouge.<br>
+      Le script s’arrête avec une erreur car le workflow a échoué.
+    </div>
+    <p>Pour montrer le détail :</p>
+    <div class="cmd">gh run list --branch main --limit 3
+gh run view &lt;RUN_ID&gt; --log-failed</div>
+    <p>Erreur attendue dans le job deploy, étape « Préparer le site » :</p>
+    <div class="result ko">
+      <span class="res-label">Erreur attendue</span>
+      <div class="out">cp: cannot stat 'assets': No such file or directory</div>
+    </div>
+    <div class="explain">
+      <span class="q-tag">Explication à dire</span>
+      « quality et flow-guard sont verts, mais le déploiement échoue car le dossier <code>assets</code> n’existe plus dans le livrable. Le pipeline a bloqué la publication : le site n’a pas été mis à jour. »
+    </div>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">6</span> Réparer</h4>
+    <div class="cmd-title">Rene</div>
+    <div class="cmd">git switch dev
+git pull --ff-only
+git switch -c feature/fix-deploy</div>
+    <p>Recréer le fichier vide :</p>
+    <div class="cmd">New-Item -ItemType Directory -Force assets | Out-Null
+New-Item -ItemType File -Force assets/.gitkeep | Out-Null</div>
+    <p>Vérifier :</p>
+    <div class="cmd">npm run ci</div>
+    <p>Puis :</p>
+    <div class="cmd">git add assets/.gitkeep
+git commit -m "fix: restaure le dossier assets"
+npm run push</div>
+    <p>La PR vers <code>dev</code> passe quality et flow-guard, puis s’auto-merge.</p>
+  </div>
+
+  <div class="step">
+    <h4><span class="n">7</span> Relancer la release</h4>
+    <div class="cmd-title">Ray</div>
+    <div class="cmd">git switch dev
+git pull --ff-only
+npm run release</div>
+    <p>Si <code>dev</code> est en retard sur <code>main</code> après l’échec précédent, le script lance automatiquement <code>npm run sync</code>. C’est normal : il resynchronise <code>dev</code> avant de préparer la nouvelle release.</p>
+    <p>Rene approuve la nouvelle PR <code>dev → main</code>.</p>
+    <div class="cmd-title">Ray</div>
+    <div class="cmd">npm run release:merge</div>
+    <div class="result ok">
+      <span class="res-label">Attendu</span>
+      <strong>deploy</strong> : vert.<br>
+      Le script vérifie GitHub Pages et répond <strong>200</strong>.<br>
+      <code>dev</code> est resynchronisé avec <code>main</code>.
+    </div>
+    <p>Vérification Vercel par Rene :</p>
+    <div class="cmd">(Invoke-WebRequest https://mon-site-webgl.vercel.app).StatusCode</div>
+    <div class="result ok"><span class="res-label">Attendu</span> <strong>200</strong></div>
+  </div>
+
+  <h3>Critères de réussite du test 3</h3>
+  <ul class="criteria">
+    <li>quality et flow-guard étaient verts avant le déploiement.</li>
+    <li>deploy a échoué à cause de <code>assets</code> manquant.</li>
+    <li>Le déploiement a été bloqué.</li>
+    <li>La correction a été poussée via une branche <code>feature/*</code>.</li>
+    <li>Le second déploiement est vert.</li>
+    <li>Vercel répond 200.</li>
+  </ul>
+</section>
+
+<!-- ================= 6. RÉCAPITULATIF ================= -->
+<h2 class="sec pb"><span class="sec-num">6</span> Récapitulatif des commandes</h2>
+
+<h3>Test 1 — quality</h3>
+<div class="cmd"><span class="c"># Ray</span>
+git switch dev
+git pull --ff-only
+npm run ci
+
+<span class="c"># Elvis</span>
+git switch -c feature/demo-quality
+<span class="c"># supprimer l'annonce id 30 dans data/annonces.json</span>
+npm run ci
+git add data/annonces.json
+git commit -m "test: supprime volontairement une annonce"
+npm run push
+gh pr checks &lt;NUMERO_PR&gt;
+
+<span class="c"># Bethsaida</span>
+git restore --source=origin/dev -- data/annonces.json
+<span class="c"># ajouter source et gravite dans REQUIRED de scripts/validate-data.mjs</span>
+npm run ci
+git add data/annonces.json scripts/validate-data.mjs
+git commit -m "fix: restaure l'annonce et renforce la validation"
+git push
+gh pr checks &lt;NUMERO_PR&gt;</div>
+
+<h3>Test 2 — flow-guard</h3>
+<div class="cmd"><span class="c"># Bethsaida</span>
+git switch dev
+git pull --ff-only
+git switch -c feature/demo-flow
+<span class="c"># modifier README.md</span>
+git add README.md
+git commit -m "test: démontre flow-guard"
+git push -u origin feature/demo-flow
+gh pr create --base main --head feature/demo-flow --title "test: flow-guard" --body "Test volontaire : PR feature vers main"
+gh pr checks &lt;NUMERO_PR&gt;
+
+<span class="c"># Correction</span>
+gh pr close &lt;NUMERO_PR&gt;
+gh pr create --base dev --head feature/demo-flow --title "test: flow-guard corrigé" --body "Même changement, PR vers dev"
+gh pr checks &lt;NOUVEAU_NUMERO&gt;
+gh pr close &lt;NOUVEAU_NUMERO&gt;
+git switch dev
+git branch -D feature/demo-flow
+git push origin --delete feature/demo-flow</div>
+
+<h3>Test 3 — deploy</h3>
+<div class="cmd"><span class="c"># Rene</span>
+git switch dev
+git pull --ff-only
+git switch -c feature/demo-deploy
+git rm assets/.gitkeep
+npm run ci
+git add -A
+git commit -m "test: supprime assets pour casser le deploiement"
+npm run push
+gh pr checks &lt;NUMERO_PR&gt;
+
+<span class="c"># Ray</span>
+git switch dev
+git pull --ff-only
+npm run release
+
+<span class="c"># Rene</span>
+gh pr review &lt;NUMERO_PR_RELEASE&gt; --approve
+
+<span class="c"># Ray</span>
+npm run release:merge
+gh run list --branch main --limit 3
+gh run view &lt;RUN_ID&gt; --log-failed
+
+<span class="c"># Rene — correction</span>
+git switch dev
+git pull --ff-only
+git switch -c feature/fix-deploy
+New-Item -ItemType Directory -Force assets | Out-Null
+New-Item -ItemType File -Force assets/.gitkeep | Out-Null
+npm run ci
+git add assets/.gitkeep
+git commit -m "fix: restaure le dossier assets"
+npm run push
+
+<span class="c"># Ray — nouvelle release</span>
+git switch dev
+git pull --ff-only
+npm run release
+<span class="c"># Rene approuve</span>
+npm run release:merge
+
+<span class="c"># Rene — vérification</span>
+(Invoke-WebRequest https://mon-site-webgl.vercel.app).StatusCode</div>
+
+<!-- ================= 7. PROBLÈMES FRÉQUENTS ================= -->
+<h2 class="sec"><span class="sec-num">7</span> Problèmes fréquents</h2>
+<table>
+  <thead><tr><th style="width:42%">Problème</th><th style="width:58%">Cause probable</th></tr></thead>
+  <tbody>
+    <tr><td><code>npm run push</code> refuse la branche</td><td>Branche pas <code>feature/*</code> ou modifications non commitées</td></tr>
+    <tr><td><code>git restore</code> remet encore l’erreur</td><td>Le commit cassé est dans <code>HEAD</code></td></tr>
+    <tr><td>La PR n’a aucun fichier modifié</td><td>L’erreur a été restaurée à l’identique</td></tr>
+    <tr><td>La PR ne s’auto-merge pas</td><td>Checks rouges ou en attente</td></tr>
+    <tr><td>flow-guard ne se lance pas</td><td>Le workflow ne se déclenche que sur PR</td></tr>
+    <tr><td>Impossible de créer la PR vers <code>main</code></td><td>Branche <code>feature/*</code></td></tr>
+    <tr><td>Le déploiement échoue sur <code>assets</code></td><td><code>assets/.gitkeep</code> supprimé</td></tr>
+    <tr><td><code>release:merge</code> échoue</td><td>Le job deploy a échoué</td></tr>
+    <tr><td>Vercel répond quand même 200 après l’échec deploy</td><td>Vercel est déployé séparément de GitHub Pages</td></tr>
+  </tbody>
+</table>
+
+<!-- ================= 8. COUVERTURE ================= -->
+<h2 class="sec"><span class="sec-num">8</span> Ce que ces trois tests couvrent</h2>
+<div class="covered">
+  <div>Pipeline déclenché automatiquement sur Git.</div>
+  <div>Vérifications automatiques HTML, CSS, JavaScript et données.</div>
+  <div>Détection d’une erreur quality.</div>
+  <div>Détection d’une erreur flow-guard.</div>
+  <div>Blocage du déploiement.</div>
+  <div>Correction et retour au vert.</div>
+  <div>Déploiement automatique GitHub Pages.</div>
+  <div>Travail en équipe avec branches, PR, revue et approbation.</div>
+</div>
+
+<!-- ================= 9. À COMPLÉTER ================= -->
+<h2 class="sec"><span class="sec-num">9</span> Points à compléter pour la grille complète</h2>
+<p>Ces tests ne couvrent pas encore :</p>
+<ul class="todo">
+  <li>la conteneurisation Docker ;</li>
+  <li>le retour à la version précédente / rollback ;</li>
+  <li>la supervision ;</li>
+  <li>la tâche automatisée de type cron ;</li>
+  <li>la démonstration d’un déploiement Vercel piloté par le pipeline.</li>
+</ul>
+<p>Ces points devront être préparés séparément pour répondre à toute la grille du professeur.</p>
+
+<!-- ================= 10. PHRASES CLÉS ================= -->
+<h2 class="sec pb"><span class="sec-num">10</span> Phrases clés pour l’oral</h2>
+
+<div class="quote q1">
+  <span class="q-tag">Test 1 — quality</span>
+  « La CI a détecté une incohérence dans les données : 29 annonces au lieu de 30. Le pipeline a bloqué la fusion et aucun déploiement n’a été déclenché. Après restauration et renforcement de la validation, quality est repassé au vert. »
+</div>
+
+<div class="quote q2">
+  <span class="q-tag">Test 2 — flow-guard</span>
+  « quality était vert, mais flow-guard a bloqué la PR car une branche <code>feature/*</code> ne peut pas aller directement dans <code>main</code>. En passant par <code>dev</code>, le flux redevient conforme. »
+</div>
+
+<div class="quote q3">
+  <span class="q-tag">Test 3 — deploy</span>
+  « Les contrôles qualité étaient verts, mais le déploiement a échoué car le dossier <code>assets</code> manquait dans le livrable. Le pipeline a bloqué la publication. Après restauration du dossier, le déploiement est repassé au vert et Vercel répond 200. »
+</div>
+
+<p class="end">Fin du document — Projet ÉCLIPSE — Démonstration CI/CD — v1.0 — 17 décembre 2026</p>
+
+</main>
+</body>
+</html>
