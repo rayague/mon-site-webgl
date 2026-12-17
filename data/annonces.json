@@ -101,23 +101,7 @@
     "urgent": false,
     "nouveau": false
   },
-  {
-    "id": 7,
-    "titre": "Le crime du phare",
-    "categorie": "Affaires non résolues",
-    "lieu": "Ouessant",
-    "date": "1946",
-    "statut": "Non élucidé",
-    "gravite": 2,
-    "extrait": "Un gardien de phare, une lampe allumée, et trois semaines de registre tenus après la mort.",
-    "recit": "En mars 1946, le gardien du phare de la Jument est retrouvé seul, son grand manteau plié sur la banquette, le feu allumé. Les relevés de présence du registre restent réguliers trois semaines encore, quoique l’écriture change de pente. Les pièces montrent une contradiction : personne n’a pu entrer, personne n’aurait pu sortir. La balise fut automatisée en 1993, et les derniers gardiens racontent qu’il faut parfois éteindre la corne deux fois la même nuit, parce qu’on entend frapper du dedans.",
-    "source": "Archives des Phares et Balises",
-    "date_pub": "2026-09-08",
-    "image": "",
-    "featured": false,
-    "urgent": false,
-    "nouveau": false
-  },
+  
   {
     "id": 8,
     "titre": "Les trente-six clous",
